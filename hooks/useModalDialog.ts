@@ -43,7 +43,11 @@ export function useModalDialog(
   useEffect(() => {
     const dialog = ref.current;
     if (!active || !dialog) return;
-    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // The opener may already be gone (e.g. entering versus mode swaps the
+    // toolbar), leaving focus on <body>; that is not a place to return to.
+    const opener = document.activeElement;
+    const returnTo =
+      opener instanceof HTMLElement && opener !== document.body ? opener : null;
 
     // Inert the siblings of the dialog and of each of its ancestors.
     const inerted: HTMLElement[] = [];
@@ -92,11 +96,21 @@ export function useModalDialog(
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       for (const el of inerted) el.inert = false;
-      const back =
-        returnTo && returnTo.isConnected && isShown(returnTo) && !returnTo.closest('[inert]')
-          ? returnTo
-          : Array.from(document.querySelectorAll<HTMLElement>(FALLBACK_FOCUS)).find(isShown);
-      back?.focus();
+      const restoreFocus = () => {
+        const back =
+          returnTo && returnTo.isConnected && isShown(returnTo) && !returnTo.closest('[inert]')
+            ? returnTo
+            : Array.from(document.querySelectorAll<HTMLElement>(FALLBACK_FOCUS)).find(isShown);
+        back?.focus();
+      };
+      restoreFocus();
+      // Closing a dialog can come with other UI swapping out in a later commit
+      // (e.g. leaving versus mode replaces the toolbar that just got focus).
+      // Check again once that has settled, and only if focus was dropped.
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body) restoreFocus();
+      });
     };
   }, [active, ref]);
 }
