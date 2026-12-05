@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+/*
+ * Layout breakpoints.
+ * "compact" = phones: narrower than a tablet OR too short for the desktop
+ * three-column layout (landscape phones are wide but only ~320-430px tall).
+ * "landscape-compact" = the short, wide subset of compact (landscape phones),
+ * where panels move into side rails so the canvas keeps its height.
+ * Keep these in sync with the .app-shell media queries further down.
+ */
+@custom-variant compact {
+  @media (max-width: 767.98px), (max-height: 499.98px) {
+    @slot;
+  }
+}
+
+@custom-variant landscape-compact {
+  @media (max-height: 499.98px) and (orientation: landscape) {
+    @slot;
+  }
+}
+
 :root {
   --background: #0f172a;
   --foreground: #e2e8f0;
@@ -30,11 +50,81 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  /* No pull-to-refresh / scroll chaining while playing on phones. */
+  overscroll-behavior: none;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/*
+ * App shell. Desktop/tablet keeps the original fixed grid; phones get a
+ * canvas-first layout (see the media queries below).
+ */
+.app-shell {
+  height: 100dvh;
+  width: 100%;
+  display: grid;
+  grid-template:
+    "toolbar toolbar toolbar" 48px
+    "table canvas palette" minmax(0, 1fr)
+    "switches switches switches" 100px
+    / clamp(180px, 18vw, 220px) minmax(0, 1fr) clamp(130px, 15vw, 180px);
+  /* viewport-fit=cover: keep controls out of notches and the home indicator.
+     These resolve to 0 on desktop browsers. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Disable double-tap-to-zoom on controls (taps fire immediately) while
+     still allowing pinch-zoom of the page for accessibility. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  /* No accidental text selection / iOS callouts while dragging. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ga-toolbar { grid-area: toolbar; }
+.ga-table { grid-area: table; }
+.ga-canvas { grid-area: canvas; }
+.ga-palette { grid-area: palette; }
+.ga-switches { grid-area: switches; }
+.ga-header { grid-area: header; }
+.ga-dock { grid-area: dock; }
+.ga-tray { grid-area: tray; }
+
+/* The play area owns all gestures: dragging gates/wires must never pan,
+   zoom or pull-to-refresh the page. Pinch-zoom still works from the bars. */
+.ga-canvas {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 767.98px), (max-height: 499.98px) {
+  .app-shell {
+    background: var(--surface);
+    grid-template:
+      "header" auto
+      "canvas" minmax(0, 1fr)
+      "dock" auto
+      "tray" auto
+      / minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 499.98px) and (orientation: landscape) {
+  .app-shell {
+    grid-template:
+      "header header header" auto
+      "tray canvas dock" minmax(0, 1fr)
+      / auto minmax(0, 1fr) auto;
+  }
 }
 
 .led {

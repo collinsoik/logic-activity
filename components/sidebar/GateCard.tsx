@@ -8,7 +8,7 @@ interface GateCardProps {
 }
 
 // Gate symbols oriented upward: inputs at bottom, output at top
-function GateSymbol({ type }: { type: GateType }) {
+export function GateSymbol({ type }: { type: GateType }) {
   const w = 50;
   const h = 50;
 

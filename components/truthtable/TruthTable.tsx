@@ -7,7 +7,13 @@ import { evaluateCircuit } from '@/lib/circuit-eval';
 import LedCell from './LedCell';
 import { useMemo } from 'react';
 
-export default function TruthTable() {
+interface TruthTableProps {
+  /** 'panel' = desktop side column (default); 'sheet' = phone goal sheet. */
+  variant?: 'panel' | 'sheet';
+}
+
+export default function TruthTable({ variant = 'panel' }: TruthTableProps) {
+  const isSheet = variant === 'sheet';
   const appMode = useStore((s) => s.appMode);
   const versusPhase = useStore((s) => s.versusPhase);
   const versusChallenge = useStore((s) => s.versusChallenge);
@@ -51,13 +57,28 @@ export default function TruthTable() {
   }, [isBuildPhase, rowCount, inputs, gates, wires]);
 
   return (
-    <div className="flex flex-col h-full bg-surface border-r border-white/10 overflow-y-auto">
-      <h3 className="text-xs font-bold text-foreground/50 uppercase tracking-wider p-3 pb-1">
-        Truth Table
-      </h3>
+    <div
+      className={
+        isSheet
+          ? 'flex flex-col bg-surface'
+          : 'flex flex-col h-full bg-surface border-r border-white/10 overflow-y-auto'
+      }
+    >
+      {!isSheet && (
+        <h3 className="text-xs font-bold text-foreground/50 uppercase tracking-wider p-3 pb-1">
+          Truth Table
+        </h3>
+      )}
 
-      <div className="flex-1 px-2 pb-2">
-        <table className="w-full text-xs">
+      <div className={isSheet ? 'flex-1 px-3 pb-2' : 'flex-1 px-2 pb-2'}>
+        <table className={isSheet ? 'w-full text-base' : 'w-full text-xs'}>
+          {isSheet && (
+            <caption className="sr-only">
+              {isBuildPhase
+                ? 'Truth table of your circuit'
+                : 'Goal truth table: Expected output and your output for each row of inputs'}
+            </caption>
+          )}
           <thead>
             <tr className="border-b border-white/10">
               {inputs.map((label) => (
@@ -75,10 +96,10 @@ export default function TruthTable() {
               ) : (
                 <>
                   <th className="px-2 py-1.5 text-center font-mono text-foreground/50 border-l border-white/10">
-                    Exp
+                    {isSheet ? 'Goal' : 'Exp'}
                   </th>
                   <th className="px-2 py-1.5 text-center font-mono text-foreground/50">
-                    Act
+                    {isSheet ? 'Yours' : 'Act'}
                   </th>
                 </>
               )}
@@ -96,8 +117,8 @@ export default function TruthTable() {
                 <tr
                   key={rowIdx}
                   className={`border-b border-white/5 transition-colors ${
-                    isCurrentRow ? 'bg-accent/10' : ''
-                  }`}
+                    isCurrentRow ? (isSheet ? 'bg-accent/25' : 'bg-accent/10') : ''
+                  } ${isSheet ? 'h-10 landscape-compact:h-8' : ''}`}
                 >
                   {bits.map((bit, i) => (
                     <td
@@ -115,15 +136,15 @@ export default function TruthTable() {
                   ))}
                   {isBuildPhase ? (
                     <td className="px-2 py-1.5 border-l border-white/10">
-                      <LedCell value={liveOutputs ? liveOutputs[rowIdx] : null} />
+                      <LedCell value={liveOutputs ? liveOutputs[rowIdx] : null} large={isSheet} />
                     </td>
                   ) : (
                     <>
                       <td className="px-2 py-1.5 border-l border-white/10">
-                        <LedCell value={expectedOutputs[rowIdx] ?? null} />
+                        <LedCell value={expectedOutputs[rowIdx] ?? null} large={isSheet} />
                       </td>
                       <td className="px-2 py-1.5">
-                        <LedCell value={results[rowIdx]?.actual ?? null} />
+                        <LedCell value={results[rowIdx]?.actual ?? null} large={isSheet} />
                       </td>
                     </>
                   )}
@@ -134,14 +155,15 @@ export default function TruthTable() {
         </table>
       </div>
 
-      {!isBuildPhase && results.length > 0 && (
-        <div className="px-3 py-2 border-t border-white/10">
+      {/* The phone sheet shows the verdict in its own footer instead. */}
+      {!isSheet && !isBuildPhase && results.length > 0 && (
+        <div className="px-3 py-2 border-t border-white/10" role="status">
           {results.every((r) => r.actual !== null && r.actual === r.expected) ? (
-            <div className="text-xs text-success font-bold text-center">
+            <div className={`${isSheet ? 'text-sm' : 'text-xs'} text-success font-bold text-center`}>
               &#10003; All correct!
             </div>
           ) : (
-            <div className="text-xs text-danger font-bold text-center">
+            <div className={`${isSheet ? 'text-sm' : 'text-xs'} text-danger font-bold text-center`}>
               &#10007; Some outputs don&apos;t match
             </div>
           )}
