@@ -149,6 +149,29 @@ body {
   cursor: pointer;
 }
 
-.wire-path:hover {
-  filter: brightness(1.3);
+/* Invisible wider stroke behind each wire: easier to tap/click. */
+.wire-hit {
+  stroke-width: 12px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+@media (any-pointer: coarse) {
+  .wire-hit {
+    stroke-width: 24px;
+  }
+}
+
+/* Hover feedback only where hover exists (avoids sticky hover after a tap). */
+@media (hover: hover) {
+  .wire-group:hover .wire-path {
+    filter: brightness(1.3);
+  }
+}
+
+/* Taps on buttons fire immediately: no double-tap-to-zoom delay on tablets. */
+@layer base {
+  button {
+    touch-action: manipulation;
+  }
 }

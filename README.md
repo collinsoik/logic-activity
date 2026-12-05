@@ -20,12 +20,13 @@ Open [http://localhost:3000/games/logic-activity](http://localhost:3000/games/lo
 
 - Drag between an output port and an input port in either direction, including from a gate down to A, B, or C. Signal flow still runs from outputs to inputs.
 - To replace a connection, drag from its input port to a different output, or from a new output to that input. Canceling a drag or attempting an invalid connection keeps the existing wire.
+- Touchscreens (iPad, Android tablets, touch laptops) work the same way with a finger: drag a gate card onto the canvas, or tap a card and then tap the canvas to place it. Ports have fingertip-sized hit areas, and a wire end snaps to the nearest compatible port (it turns green) when released nearby.
+- To delete a gate or wire, tap or click it, then press the red trash button that appears next to it (Delete/Backspace still work on a keyboard).
 - Use **Fullscreen** in the toolbar to enter fullscreen, and **Exit fullscreen** or Escape to leave. Browsers require a user click to enter fullscreen. The activity also fits the available window height without fullscreen; the side panels scroll independently on shorter screens.
 - On phones (narrower than 768px, or shorter than 500px such as a phone held sideways) the layout switches to a canvas-first view:
-  - **Tap a gate** in the gate tray (bottom in portrait, left rail in landscape) to drop it into a free spot on the board; with a mouse you can also drag it.
+  - **Tap a gate** in the gate tray (bottom in portrait, left rail in landscape) to drop it into a free spot on the board, or drag it onto the board with a finger or mouse.
   - **A / B / C** switches and **Run** sit under the board (right rail in landscape). Run opens the truth table so you can watch each row being tested, then offers **Next level** when every row matches.
   - **Goal** in the header opens the truth table at any time; **⋮** holds Clear circuit, Versus mode and Fullscreen (where the browser supports it).
-  - Tap a gate or wire to select it, then use the on-screen **Delete** button (also shown on tablets and other touch screens, which have no Delete key).
   - The board scales down to fit small screens and zooms out further if gates would otherwise be off-screen, for example after rotating the phone. Pinch-zoom of the page still works from the header and control bars.
 - Level 4 is `!(A & B)` and level 5 is `(!A) | B`. Existing completion records and saved circuits migrate with their respective challenges.
 

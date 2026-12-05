@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic';
 import Toolbar from '@/components/controls/Toolbar';
 import FullscreenButton from '@/components/controls/FullscreenButton';
-import SelectionActions from '@/components/controls/SelectionActions';
 import GatePalette from '@/components/sidebar/GatePalette';
 import SwitchPanel from '@/components/switches/SwitchPanel';
 import TruthTable from '@/components/truthtable/TruthTable';
@@ -65,7 +64,6 @@ export default function Home() {
       {/* Shared play area */}
       <main className="ga-canvas relative min-h-0 min-w-0" aria-label="Circuit board">
         <CircuitCanvas />
-        <SelectionActions />
         <CanvasHint />
         {showModeSelector && <ModeSelector />}
         {showHandoff && <VersusOverlay />}

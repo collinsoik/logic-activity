@@ -1,21 +1,32 @@
 'use client';
 
-import { useRef, useCallback, useMemo, useEffect } from 'react';
+import { useRef, useCallback, useMemo, useEffect, useState } from 'react';
 import { Stage, Layer } from 'react-konva';
+import type Konva from 'konva';
 import { useCanvasSize } from '@/hooks/useCanvasSize';
 import { useStore } from '@/store';
 import GridLayer from './GridLayer';
 import GatesLayer from './GatesLayer';
 import WireSvgOverlay from '../wires/WireSvgOverlay';
-import { evaluateCircuit, hasCycle } from '@/lib/circuit-eval';
+import SelectionActions from './SelectionActions';
+import { evaluateCircuit } from '@/lib/circuit-eval';
 import { useActiveInputs } from '@/hooks/useActiveInputs';
-import { GATE_DEFINITIONS, getPortPositions } from '@/lib/gate-defs';
+import { useCanvasPointerInput } from '@/hooks/useCanvasPointerInput';
+import { GATE_DEFINITIONS } from '@/lib/gate-defs';
 import { KonvaEventObject } from 'konva/lib/Node';
 import { computeCanvasView } from '@/lib/viewport';
 
 export default function CircuitCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const { width: containerWidth, height: containerHeight } = useCanvasSize(containerRef);
+  // Element/stage kept in state (not only refs) so input handlers can be
+  // attached once they exist and overlays re-render with the stage transform.
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [stage, setStage] = useState<Konva.Stage | null>(null);
+  const setContainerRef = useCallback((el: HTMLDivElement | null) => {
+    containerRef.current = el;
+    setContainer(el);
+  }, []);
 
   const gates = useStore((s) => s.gates);
 
@@ -32,19 +43,8 @@ export default function CircuitCanvas() {
     setCanvasWorld({ width, height });
   }, [width, height, setCanvasWorld]);
 
-  // Convert a client (screen) point to world coordinates.
-  const clientToWorld = useCallback(
-    (clientX: number, clientY: number) => {
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return null;
-      return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
-    },
-    [scale]
-  );
   const wires = useStore((s) => s.wires);
   const switchValues = useStore((s) => s.switchValues);
-  const addGate = useStore((s) => s.addGate);
-  const addWire = useStore((s) => s.addWire);
   const selectGate = useStore((s) => s.selectGate);
   const selectWire = useStore((s) => s.selectWire);
   const removeGate = useStore((s) => s.removeGate);
@@ -52,10 +52,10 @@ export default function CircuitCanvas() {
   const selectedGateId = useStore((s) => s.selectedGateId);
   const selectedWireId = useStore((s) => s.selectedWireId);
 
-  const draggingWireFrom = useStore((s) => s.draggingWireFrom);
-  const startWireDrag = useStore((s) => s.startWireDrag);
-  const updateWireDrag = useStore((s) => s.updateWireDrag);
   const endWireDrag = useStore((s) => s.endWireDrag);
+  const draggedGateType = useStore((s) => s.draggedGateType);
+  const pendingGateType = useStore((s) => s.pendingGateType);
+  const setPendingGateType = useStore((s) => s.setPendingGateType);
 
   const inputs = useActiveInputs();
 
@@ -85,121 +85,11 @@ export default function CircuitCanvas() {
     [gates, wires, switchValues]
   );
 
-  // Handle drop from palette
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      const gateType = e.dataTransfer.getData('gateType');
-      if (!gateType) return;
-
-      const point = clientToWorld(e.clientX, e.clientY);
-      if (!point) return;
-
-      addGate(gateType as 'AND' | 'OR' | 'NOT' | 'XOR', point.x, point.y);
-    },
-    [addGate, clientToWorld]
-  );
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  }, []);
-
-  // Port interactions for wiring
-  const handlePortMouseDown = useCallback(
-    (portId: string, x: number, y: number) => {
-      startWireDrag(portId);
-      updateWireDrag(x, y);
-    },
-    [startWireDrag, updateWireDrag]
-  );
-
-  const handlePortMouseUp = useCallback(
-    (portId: string) => {
-      if (!draggingWireFrom) return;
-
-      // Validate connection
-      const startedAtInput = draggingWireFrom.includes('-in-');
-      const fromId = startedAtInput ? portId : draggingWireFrom;
-      const toId = startedAtInput ? draggingWireFrom : portId;
-
-      // Must connect output → input
-      const isFromOutput =
-        fromId.includes('-out-') || fromId.startsWith('switch-');
-      const isToInput = toId.includes('-in-');
-
-      if (!isFromOutput || !isToInput) {
-        endWireDrag();
-        return;
-      }
-
-      // Can't connect to same gate
-      const fromGateId = fromId.split('-out-')[0];
-      const toGateId = toId.split('-in-')[0];
-      if (
-        fromGateId === toGateId &&
-        !fromId.startsWith('switch-') &&
-        toId !== 'output-in-0'
-      ) {
-        endWireDrag();
-        return;
-      }
-
-      // Check if input already has a wire
-      const existingWire = wires.find((w) => w.toPortId === toId);
-
-      // Check for cycles
-      if (hasCycle(gates, wires.filter((w) => w.id !== existingWire?.id), fromId, toId)) {
-        endWireDrag();
-        return;
-      }
-
-      if (existingWire?.fromPortId === fromId) {
-        endWireDrag();
-        return;
-      }
-      if (existingWire) {
-        removeWire(existingWire.id);
-      }
-      addWire(fromId, toId);
-      endWireDrag();
-    },
-    [draggingWireFrom, gates, wires, addWire, removeWire, endWireDrag]
-  );
-
-  // Mouse move for wire dragging
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (!draggingWireFrom) return;
-      const point = clientToWorld(e.clientX, e.clientY);
-      if (!point) return;
-      updateWireDrag(point.x, point.y);
-    },
-    [draggingWireFrom, updateWireDrag, clientToWorld]
-  );
-
-  const handleMouseUp = useCallback(() => {
-    if (draggingWireFrom) {
-      endWireDrag();
-    }
-  }, [draggingWireFrom, endWireDrag]);
-
-  useEffect(() => {
-    const handleRelease = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || !containerRef.current?.contains(event.target)) {
-        endWireDrag();
-      }
-    };
-    window.addEventListener('pointerup', handleRelease, true);
-    window.addEventListener('blur', endWireDrag);
-    return () => {
-      window.removeEventListener('pointerup', handleRelease, true);
-      window.removeEventListener('blur', endWireDrag);
-    };
-  }, [endWireDrag]);
+  // Wiring, palette drops, tap-to-place and multi-touch handling.
+  useCanvasPointerInput(container, stage, { switchPositions, outputPosition });
 
   const handleStageClick = useCallback(
-    (e: KonvaEventObject<MouseEvent>) => {
+    (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
       if (e.target === e.target.getStage()) {
         selectGate(null);
         selectWire(null);
@@ -224,6 +114,7 @@ export default function CircuitCanvas() {
         endWireDrag();
         selectGate(null);
         selectWire(null);
+        setPendingGateType(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -236,32 +127,30 @@ export default function CircuitCanvas() {
     selectGate,
     selectWire,
     endWireDrag,
+    setPendingGateType,
   ]);
 
   return (
     <div
-      ref={containerRef}
-      className="relative w-full h-full overflow-hidden bg-background select-none"
-      onDrop={handleDrop}
-      onDragOver={handleDragOver}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
+      ref={setContainerRef}
+      data-circuit-canvas
+      // touch-none: the browser must not scroll/zoom while a finger drags on
+      // the canvas; no text selection, iOS callout or tap flash either.
+      className="relative w-full h-full overflow-hidden bg-background select-none touch-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]"
     >
       <Stage
+        ref={setStage}
         width={containerWidth}
         height={containerHeight}
         scaleX={scale}
         scaleY={scale}
         onClick={handleStageClick}
+        onTap={handleStageClick}
       >
-        <Layer>
+        <Layer listening={false}>
           <GridLayer width={width} height={height} />
         </Layer>
-        <GatesLayer
-          portValues={portValues}
-          onPortMouseDown={handlePortMouseDown}
-          onPortMouseUp={handlePortMouseUp}
-        />
+        <GatesLayer portValues={portValues} />
       </Stage>
 
       {/* HTML/SVG overlays share the stage's world coordinates via one CSS scale. */}
@@ -289,27 +178,16 @@ export default function CircuitCanvas() {
         if (!pos) return null;
         const isOn = switchValues[label];
         return (
+          // Wires to/from this port are handled by useCanvasPointerInput's
+          // port hit test (works for mouse, touch and pen alike).
           <div
             key={label}
+            data-port-id={`switch-${label}-out-0`}
             className="absolute flex flex-col items-center"
             style={{
               left: pos.x - 15,
               top: pos.y - 15,
               pointerEvents: 'auto',
-            }}
-            onMouseDown={(e) => {
-              e.stopPropagation();
-              const rect = containerRef.current?.getBoundingClientRect();
-              if (!rect) return;
-              handlePortMouseDown(
-                `switch-${label}-out-0`,
-                pos.x,
-                pos.y
-              );
-            }}
-            onMouseUp={(e) => {
-              e.stopPropagation();
-              handlePortMouseUp(`switch-${label}-out-0`);
             }}
           >
             <div
@@ -396,25 +274,46 @@ export default function CircuitCanvas() {
             </span>
             {/* Connection node beneath the bulb */}
             <div
+              data-port-id="output-in-0"
               className="w-[16px] h-[16px] rounded-full border-2 cursor-crosshair transition-all hover:scale-125"
               style={{
                 backgroundColor: isOn ? '#22c55e' : '#64748b',
                 borderColor: isOn ? '#4ade80' : '#94a3b8',
                 boxShadow: isOn ? '0 0 6px #22c55e' : 'none',
               }}
-              onMouseDown={(e) => {
-                e.stopPropagation();
-                handlePortMouseDown('output-in-0', outputPosition.x, outputPosition.y);
-              }}
-              onMouseUp={(e) => {
-                e.stopPropagation();
-                handlePortMouseUp('output-in-0');
-              }}
             />
           </div>
         );
       })()}
       </div>
+
+      <SelectionActions stage={stage} width={containerWidth} height={containerHeight} switchPositions={switchPositions} outputPosition={outputPosition} />
+
+      {/* Drop highlight while a gate is dragged from the palette. */}
+      {draggedGateType && (
+        <div className="pointer-events-none absolute inset-2 rounded-xl border-2 border-dashed border-accent/60 bg-accent/5" />
+      )}
+
+      {/* Tap-to-place hint: shown after tapping a palette card. */}
+      {pendingGateType && !draggedGateType && (
+        <div
+          data-canvas-ui
+          role="status"
+          className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-accent/40 bg-surface/95 py-1 pl-4 pr-1 text-sm shadow-lg"
+        >
+          <span>
+            Tap the canvas to place <b className="text-accent">{GATE_DEFINITIONS[pendingGateType].label}</b>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPendingGateType(null)}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-light text-lg leading-none hover:bg-white/10"
+            aria-label="Cancel placing gate"
+          >
+            &times;
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Group, Rect, Text, Circle, Shape } from 'react-konva';
-import { Gate, Port } from '@/lib/types';
+import { Gate } from '@/lib/types';
 import { GATE_WIDTH, GATE_HEIGHT, PORT_RADIUS, COLORS } from '@/config/constants';
 import { GATE_DEFINITIONS, getPortPositions } from '@/lib/gate-defs';
 import { useStore } from '@/store';
@@ -12,9 +12,12 @@ import Konva from 'konva';
 interface GateShapeProps {
   gate: Gate;
   portValues: Map<string, boolean>;
-  onPortMouseDown: (portId: string, x: number, y: number) => void;
-  onPortMouseUp: (portId: string) => void;
 }
+
+// Movement (px) before a press on a gate becomes a drag. Fingers wobble a few
+// pixels during a tap, so touch/pen get more slack; mouse keeps Konva's default.
+const MOUSE_DRAG_DISTANCE = 3;
+const TOUCH_DRAG_DISTANCE = 10;
 
 // Gates drawn facing upward: inputs at bottom, output at top
 function GateBody({ gate }: { gate: Gate }) {
@@ -69,12 +72,7 @@ function GateBody({ gate }: { gate: Gate }) {
   );
 }
 
-export default function GateShape({
-  gate,
-  portValues,
-  onPortMouseDown,
-  onPortMouseUp,
-}: GateShapeProps) {
+export default function GateShape({ gate, portValues }: GateShapeProps) {
   const def = GATE_DEFINITIONS[gate.type];
   const moveGate = useStore((s) => s.moveGate);
   const selectGate = useStore((s) => s.selectGate);
@@ -89,11 +87,23 @@ export default function GateShape({
     e.target.position({ x: pos.x, y: pos.y });
   };
 
+  // Wires are started from ports by the canvas (geometric, finger-sized hit
+  // test) before Konva sees the press, so a press that reaches the gate is a
+  // select or a move.
+  const handlePointerDown = (e: KonvaEventObject<PointerEvent>) => {
+    e.currentTarget.dragDistance(
+      e.evt.pointerType === 'mouse' ? MOUSE_DRAG_DISTANCE : TOUCH_DRAG_DISTANCE
+    );
+  };
+
   return (
     <Group
+      id={gate.id}
+      name="gate"
       x={gate.x}
       y={gate.y}
       draggable
+      onPointerDown={handlePointerDown}
       onDragEnd={handleDragEnd}
       onClick={() => selectGate(gate.id)}
       onTap={() => selectGate(gate.id)}
@@ -139,24 +149,6 @@ export default function GateShape({
             fill={isActive ? COLORS.wireOn : COLORS.portFill}
             stroke={COLORS.portStroke}
             strokeWidth={1.5}
-            onMouseDown={(e) => {
-              e.cancelBubble = true;
-              const stage = e.target.getStage();
-              const pos = stage?.getPointerPosition();
-              if (pos) {
-                onPortMouseDown(
-                  `${gate.id}-${port.type === 'input' ? 'in' : 'out'}-${port.index}`,
-                  gate.x + port.x,
-                  gate.y + port.y
-                );
-              }
-            }}
-            onMouseUp={(e) => {
-              e.cancelBubble = true;
-              onPortMouseUp(
-                `${gate.id}-${port.type === 'input' ? 'in' : 'out'}-${port.index}`
-              );
-            }}
             onMouseEnter={(e) => {
               const target = e.target as Konva.Circle;
               target.to({ scaleX: 1.3, scaleY: 1.3, duration: 0.1 });
