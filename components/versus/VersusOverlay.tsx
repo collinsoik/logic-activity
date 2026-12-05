@@ -1,12 +1,18 @@
 'use client';
 
+import { useRef } from 'react';
 import { useStore } from '@/store';
+import { useModalDialog } from '@/hooks/useModalDialog';
 
 export default function VersusOverlay() {
   const startGuessPhase = useStore((s) => s.startGuessPhase);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // No Escape: the hand-off must not be skipped by accident; focus stays inside.
+  useModalDialog(dialogRef);
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="versus-handoff-title"
@@ -21,7 +27,7 @@ export default function VersusOverlay() {
         </p>
         <button
           type="button"
-          autoFocus
+          data-autofocus
           onClick={startGuessPhase}
           className="w-full min-h-12 py-3 rounded-lg bg-accent hover:bg-accent/80 text-white font-bold text-sm transition-colors"
         >

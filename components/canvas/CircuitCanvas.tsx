@@ -106,6 +106,8 @@ export default function CircuitCanvas() {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Keys pressed inside a dialog or menu belong to it, not to the board.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]')) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedGateId) {
           removeGate(selectedGateId);

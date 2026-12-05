@@ -1,6 +1,8 @@
 'use client';
 
+import { useRef } from 'react';
 import { useStore } from '@/store';
+import { useModalDialog } from '@/hooks/useModalDialog';
 
 const INPUT_OPTIONS = [
   { count: 1 as const, label: 'A', description: '1 Input (2 rows)' },
@@ -13,9 +15,13 @@ export default function ModeSelector() {
   const setVersusInputCount = useStore((s) => s.setVersusInputCount);
   const startBuildPhase = useStore((s) => s.startBuildPhase);
   const exitVersusMode = useStore((s) => s.exitVersusMode);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Escape = "Back to Levels", the dialog's own way out.
+  useModalDialog(dialogRef, { onEscape: exitVersusMode });
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="versus-setup-title"
@@ -54,6 +60,7 @@ export default function ModeSelector() {
         <div className="flex flex-col gap-2">
           <button
             type="button"
+            data-autofocus
             onClick={startBuildPhase}
             className="w-full min-h-12 py-3 rounded-lg bg-accent hover:bg-accent/80 text-white font-bold text-sm transition-colors"
           >

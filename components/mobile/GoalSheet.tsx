@@ -5,11 +5,11 @@ import { useStore } from '@/store';
 import { LEVELS } from '@/lib/levels';
 import { useActiveInputs } from '@/hooks/useActiveInputs';
 import { useLevelActions } from '@/hooks/useLevelActions';
+import { useModalDialog } from '@/hooks/useModalDialog';
+import { useIsCompact } from '@/hooks/useMediaQuery';
 import TruthTable from '@/components/truthtable/TruthTable';
 import { GOAL_SHEET_ID } from './GoalButton';
 import { ChevronRightIcon, CloseIcon } from './icons';
-
-const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 function SheetFooter({ onClose }: { onClose: () => void }) {
   const appMode = useStore((s) => s.appMode);
@@ -95,40 +95,26 @@ function SheetFooter({ onClose }: { onClose: () => void }) {
 
 /**
  * Phone goal sheet: the truth table as a bottom sheet (portrait) or a right
- * side sheet (landscape). Modal dialog: focus is trapped inside, Escape or a
- * tap on the dimmed area closes it, and focus returns to what opened it.
+ * side sheet (landscape). Modal dialog (useModalDialog): focus moves in and is
+ * trapped, the rest of the app is inert, Escape or a tap on the dimmed area
+ * closes it, and focus returns to what opened it. Only exists in the phone
+ * layout: it closes itself when the window grows to the desktop layout.
  */
 export default function GoalSheet() {
-  const open = useStore((s) => s.goalSheetOpen);
+  const isCompact = useIsCompact();
+  const storeOpen = useStore((s) => s.goalSheetOpen);
   const setOpen = useStore((s) => s.setGoalSheetOpen);
   const appMode = useStore((s) => s.appMode);
   const versusPhase = useStore((s) => s.versusPhase);
   const currentLevelId = useStore((s) => s.currentLevelId);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const open = storeOpen && isCompact;
 
   useEffect(() => {
-    if (!open) return;
-    returnFocusRef.current = document.activeElement as HTMLElement | null;
-    const dialog = dialogRef.current;
-    const target =
-      dialog?.querySelector<HTMLElement>('[data-autofocus]') ??
-      dialog?.querySelector<HTMLElement>(FOCUSABLE);
-    target?.focus();
+    if (storeOpen && !isCompact) setOpen(false);
+  }, [storeOpen, isCompact, setOpen]);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      const back = returnFocusRef.current;
-      if (back && document.contains(back)) back.focus();
-    };
-  }, [open, setOpen]);
+  useModalDialog(dialogRef, { active: open, onEscape: () => setOpen(false) });
 
   if (!open) return null;
 
@@ -140,27 +126,10 @@ export default function GoalSheet() {
       ? 'Challenge goal'
       : `Level ${currentLevelId} goal`;
 
-  // Keep Tab inside the dialog.
-  const trapTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab') return;
-    const items = Array.from(
-      e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)
-    );
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
   return (
     <div className="hidden compact:block">
       <div
+        data-dialog-backdrop
         className="fixed inset-0 z-40 bg-black/40"
         onClick={close}
         aria-hidden="true"
@@ -171,7 +140,6 @@ export default function GoalSheet() {
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${GOAL_SHEET_ID}-title`}
-        onKeyDown={trapTab}
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl border-t border-white/15 bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl landscape-compact:inset-x-auto landscape-compact:right-0 landscape-compact:top-0 landscape-compact:max-h-none landscape-compact:w-[min(22rem,60vw)] landscape-compact:rounded-none landscape-compact:rounded-l-2xl landscape-compact:border-l landscape-compact:border-t-0 landscape-compact:pb-[max(0.5rem,env(safe-area-inset-bottom))] landscape-compact:pr-[env(safe-area-inset-right)] landscape-compact:pt-[env(safe-area-inset-top)]"
       >
         <div className="flex items-center gap-2 py-1 pl-4 pr-1 landscape-compact:py-0">
