@@ -16,7 +16,7 @@ export default function GatePalette() {
       ))}
       <div className="mt-auto pt-4 border-t border-white/10">
         <p className="text-[10px] text-foreground/30 leading-tight">
-          Drag gates onto the canvas (or tap a gate, then tap the canvas). Drag between ports in either direction to connect wires. Tap a gate or wire to select it, then tap the red button to delete it.
+          Drag gates onto the canvas (or select a gate, then click or tap the canvas). Drag between ports in either direction to connect wires. Select a gate or wire, then press the red button to delete it.
         </p>
       </div>
     </div>

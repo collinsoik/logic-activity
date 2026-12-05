@@ -5,7 +5,7 @@ import { useStore } from '@/store';
 import { GateType } from '@/lib/types';
 import { GATE_DEFINITIONS } from '@/lib/gate-defs';
 import { GateSymbol } from '@/components/sidebar/GateCard';
-import { beginPaletteDrag } from '@/lib/palette-drag';
+import { beginPaletteDrag, suppressNativeTouch } from '@/lib/palette-drag';
 
 const GATE_TYPES: GateType[] = ['AND', 'OR', 'NOT', 'XOR'];
 
@@ -38,6 +38,7 @@ export default function GateTray() {
       {GATE_TYPES.map((type) => (
         <button
           key={type}
+          ref={suppressNativeTouch}
           type="button"
           // Tap adds the gate at a free spot; dragging (finger or mouse) drops
           // it where released, using the same pointer drag as the desktop palette.

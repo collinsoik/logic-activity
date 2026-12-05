@@ -165,7 +165,9 @@ body {
 
 .wire-path {
   transition: stroke 0.2s ease, stroke-width 0.2s ease;
-  cursor: pointer;
+  /* The wider .wire-hit stroke below takes all presses (it is cut out over
+     gates so gates under a wire can still be grabbed). */
+  pointer-events: none;
 }
 
 /* Invisible wider stroke behind each wire: easier to tap/click. */

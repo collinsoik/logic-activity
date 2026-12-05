@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { GateType } from '@/lib/types';
 import { GATE_DEFINITIONS } from '@/lib/gate-defs';
-import { beginPaletteDrag } from '@/lib/palette-drag';
+import { beginPaletteDrag, suppressNativeTouch } from '@/lib/palette-drag';
 import { useStore } from '@/store';
 
 interface GateCardProps {
@@ -95,6 +95,22 @@ export default function GateCard({ type }: GateCardProps) {
   const [lifted, setLifted] = useState(false);
   const isPending = pendingGateType === type;
 
+  const togglePending = () => {
+    const current = useStore.getState().pendingGateType;
+    setPendingGateType(current === type ? null : type);
+  };
+
+  // Keyboard / assistive tech: toggle, then move focus to the board's
+  // "Place in the middle" button so the gate can be placed without a pointer.
+  const activateFromKeyboard = () => {
+    togglePending();
+    if (useStore.getState().pendingGateType === type) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-place-pending]')?.focus()
+      );
+    }
+  };
+
   // Pointer Events drag (mouse, finger or pen) instead of HTML5 drag-and-drop,
   // which iOS Safari never starts from touch. A tap/click without dragging
   // selects the gate for tap-to-place: the next tap on the canvas places it.
@@ -102,10 +118,7 @@ export default function GateCard({ type }: GateCardProps) {
     beginPaletteDrag(e.nativeEvent, {
       type,
       source: e.currentTarget,
-      onTap: () => {
-        const current = useStore.getState().pendingGateType;
-        setPendingGateType(current === type ? null : type);
-      },
+      onTap: togglePending,
       onDragChange: (dragging) => {
         setLifted(dragging);
         setDraggedGateType(dragging ? type : null);
@@ -116,13 +129,34 @@ export default function GateCard({ type }: GateCardProps) {
 
   return (
     <div
+      ref={suppressNativeTouch}
       role="button"
+      tabIndex={0}
       aria-pressed={isPending}
-      aria-label={`${def.label} gate: drag onto the canvas, or tap then tap the canvas`}
+      aria-label={`${def.label} gate: drag onto the board, or select it and then choose a spot on the board`}
       data-gate-type={type}
       onPointerDown={handlePointerDown}
+      // Pointer taps are handled by onTap above; only keyboard / assistive
+      // tech activation (which reports detail 0) comes through here.
+      onClick={(e) => {
+        if (e.detail === 0) activateFromKeyboard();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.repeat) {
+          e.preventDefault();
+          activateFromKeyboard();
+        } else if (e.key === ' ') {
+          e.preventDefault(); // no page scroll; activates on keyup like a button
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === ' ') {
+          e.preventDefault();
+          activateFromKeyboard();
+        }
+      }}
       onDragStart={(e) => e.preventDefault()}
-      className={`flex flex-col items-center gap-1 p-3 rounded-lg border cursor-grab active:cursor-grabbing transition-all touch-none select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent] ${
+      className={`flex flex-col items-center gap-1 p-3 rounded-lg border cursor-grab focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 active:cursor-grabbing transition-all touch-none select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent] ${
         isPending
           ? 'border-accent bg-accent/15 ring-2 ring-accent/60'
           : 'bg-surface-light/50 border-white/5 hover:border-accent/30 hover:bg-surface-light'

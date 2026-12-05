@@ -18,6 +18,7 @@ import {
   GATE_HEIGHT,
   GATE_WIDTH,
   PORT_HIT_RADIUS,
+  TOUCH_PORT_BODY_RADIUS,
   TOUCH_PORT_SNAP_RADIUS,
   TOUCH_PORT_START_RADIUS,
 } from '@/config/constants';
@@ -91,9 +92,23 @@ export function useCanvasPointerInput(
 
     const portAt = (clientX: number, clientY: number, pointerType: string) => {
       const p = clientToStage(stage, clientX, clientY);
-      // Mouse keeps the precise, drawn port size; fingers get a fingertip-sized radius.
-      const radius = isTouchLike(pointerType) ? screenToStageDistance(stage, TOUCH_PORT_START_RADIUS) : 0;
-      return findNearestPort(ports(), p, radius);
+      // Mouse keeps the precise, drawn port size.
+      if (!isTouchLike(pointerType)) return findNearestPort(ports(), p, 0);
+      // Fingers get a fingertip-sized radius (in screen px, whatever the
+      // board's scale) around ports, except over a gate's body: there only a
+      // press right on a port starts a wire, so the gate's top and bottom
+      // edges can still be grabbed to move it.
+      const radius = screenToStageDistance(stage, TOUCH_PORT_START_RADIUS);
+      const bodyRadius = screenToStageDistance(stage, TOUCH_PORT_BODY_RADIUS);
+      const overGate = useStore
+        .getState()
+        .gates.some((g) => p.x >= g.x && p.x <= g.x + GATE_WIDTH && p.y >= g.y && p.y <= g.y + GATE_HEIGHT);
+      return findNearestPort(
+        ports(),
+        p,
+        radius,
+        (port) => !overGate || Math.hypot(port.x - p.x, port.y - p.y) <= bodyRadius
+      );
     };
 
     const isCanvasUi = (target: EventTarget | null) =>
@@ -217,7 +232,7 @@ export function useCanvasPointerInput(
           return;
         }
       }
-      if (otherPointersDown(e.pointerId)) {
+      if (otherPointersDown(e.pointerId, e.pointerType)) {
         // Second finger while something is being dragged: ignore it entirely.
         e.stopPropagation();
         return;

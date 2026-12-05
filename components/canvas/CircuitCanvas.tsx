@@ -64,6 +64,7 @@ export default function CircuitCanvas() {
   const draggedGateType = useStore((s) => s.draggedGateType);
   const pendingGateType = useStore((s) => s.pendingGateType);
   const setPendingGateType = useStore((s) => s.setPendingGateType);
+  const addGateAtFreeSpot = useStore((s) => s.addGateAtFreeSpot);
 
   const inputs = useActiveInputs();
 
@@ -301,26 +302,57 @@ export default function CircuitCanvas() {
         <div className="pointer-events-none absolute inset-2 rounded-xl border-2 border-dashed border-accent/60 bg-accent/5" />
       )}
 
-      {/* Tap-to-place hint: shown after tapping a palette card. */}
-      {pendingGateType && !draggedGateType && (
-        <div
-          data-canvas-ui
-          role="status"
-          className="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border border-accent/40 bg-surface/95 py-1 pl-4 pr-1 text-sm shadow-lg"
-        >
-          <span>
-            Tap the canvas to place <b className="text-accent">{GATE_DEFINITIONS[pendingGateType].label}</b>
-          </span>
-          <button
-            type="button"
-            onClick={() => setPendingGateType(null)}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-light text-lg leading-none hover:bg-white/10"
-            aria-label="Cancel placing gate"
+      {/* Tap-to-place hint: shown after choosing a palette card. Kept left of
+          the OUTPUT bulb (or below it on a narrow board). "Place in the middle"
+          is the keyboard / switch-access way to put the gate on the board. */}
+      {pendingGateType && !draggedGateType && (() => {
+        const beside = containerWidth / 2 - 30 * scale - 20;
+        const style =
+          beside >= 170
+            ? { left: 12, top: 12, maxWidth: beside }
+            : { left: 12, top: (OUTPUT_NODE_Y + 18) * scale, maxWidth: containerWidth - 24 };
+        const placeInMiddle = () => {
+          const type = pendingGateType;
+          const fromKeyboard = document.activeElement?.hasAttribute('data-place-pending');
+          const id = addGateAtFreeSpot(type);
+          setPendingGateType(null);
+          selectGate(id);
+          if (fromKeyboard) {
+            document.querySelector<HTMLElement>(`[data-gate-type="${type}"]`)?.focus();
+          }
+        };
+        return (
+          <div
+            data-canvas-ui
+            role="status"
+            className="absolute z-20 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-accent/40 bg-surface/95 py-1 pl-3 pr-1 text-sm shadow-lg"
+            style={style}
           >
-            &times;
-          </button>
-        </div>
-      )}
+            <span className="py-1">
+              Choose a spot on the board for <b className="text-accent">{GATE_DEFINITIONS[pendingGateType].label}</b>
+            </span>
+            <span className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                data-place-pending
+                onClick={placeInMiddle}
+                aria-label={`Place ${GATE_DEFINITIONS[pendingGateType].label} in the middle of the board`}
+                className="min-h-9 whitespace-nowrap rounded-full bg-accent px-2.5 text-sm font-semibold text-white hover:bg-accent/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+              >
+                Place in middle
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingGateType(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-light text-lg leading-none hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-blue-300"
+                aria-label="Cancel placing gate"
+              >
+                &times;
+              </button>
+            </span>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -7,6 +7,9 @@ export const PORT_RADIUS = 8;
 export const PORT_HIT_RADIUS = 15;
 // Touch/pen: fingertip-sized hit radius (screen px) for starting a wire on a port.
 export const TOUCH_PORT_START_RADIUS = 24;
+// Touch/pen: inside a gate's body a finger must be this close (screen px) to a
+// port to start a wire; further in, it moves the gate instead.
+export const TOUCH_PORT_BODY_RADIUS = 14;
 // Touch/pen: how far (screen px) a released wire end snaps to the nearest compatible port.
 export const TOUCH_PORT_SNAP_RADIUS = 40;
 

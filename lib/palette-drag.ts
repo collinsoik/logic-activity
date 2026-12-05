@@ -104,11 +104,12 @@ function createGhost(source: HTMLElement, size: { width: number; height: number 
 export function beginPaletteDrag(e: PointerEvent, options: PaletteDragOptions) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (current) {
-    // A new first finger means the previous touch ended without telling us.
-    if (e.pointerType === 'touch' && e.isPrimary) current.cancel();
+    // A new first finger (or a new mouse press) means the previous press
+    // ended without telling us, e.g. its pointerup went to a context menu.
+    if (e.isPrimary) current.cancel();
     else return;
   }
-  if (otherPointersDown(e.pointerId)) return;
+  if (otherPointersDown(e.pointerId, e.pointerType)) return;
   if (e.pointerType === 'mouse') {
     // No text selection or native drag image while dragging with a mouse.
     e.preventDefault();
@@ -212,6 +213,23 @@ export function beginPaletteDrag(e: PointerEvent, options: PaletteDragOptions) {
   window.addEventListener('blur', cancel);
   document.addEventListener('visibilitychange', onVisibility);
   current = { pointerId, pointerType, cancel };
+}
+
+/**
+ * Ref callback for palette cards / tray buttons: cancel the browser's own
+ * handling of touches that start on them. Without this, after a finger drag
+ * from a card the browser swallows the `click` of the next tap anywhere for a
+ * moment (switches, Run, Done would not respond). Pointer events still fire,
+ * so tap / drag / scroll keep working (scrolling is done by hand above), and
+ * keyboard activation is unaffected.
+ */
+export function suppressNativeTouch(el: HTMLElement | null) {
+  if (!el) return;
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  el.addEventListener('touchstart', onTouchStart, { passive: false });
+  return () => el.removeEventListener('touchstart', onTouchStart);
 }
 
 /** True while a palette card is being pressed or dragged. */

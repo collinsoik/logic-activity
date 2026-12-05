@@ -1,11 +1,11 @@
 'use client';
 
 import { useStore } from '@/store';
-import { COLORS } from '@/config/constants';
+import { COLORS, GATE_HEIGHT, GATE_WIDTH } from '@/config/constants';
 import { computeWirePath } from '@/lib/wire-routing';
 import { getPortPositions } from '@/lib/gate-defs';
 import { Gate } from '@/lib/types';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 
 interface WireSvgOverlayProps {
   width: number;
@@ -55,6 +55,17 @@ export default function WireSvgOverlay({
   const draggingWireFrom = useStore((s) => s.draggingWireFrom);
   const draggingWireTo = useStore((s) => s.draggingWireTo);
   const draggingWireTarget = useStore((s) => s.draggingWireTarget);
+  const clipId = `wire-hit-clip-${useId().replace(/:/g, '')}`;
+
+  // The wide, invisible tap area of each wire is cut out over gates, so a
+  // press on a gate that a wire crosses grabs the gate (Konva canvas below)
+  // instead of selecting the wire. Wires stay selectable everywhere else.
+  const hitClipPath = useMemo(() => {
+    const holes = gates
+      .map((g) => `M${g.x} ${g.y}h${GATE_WIDTH}v${GATE_HEIGHT}h${-GATE_WIDTH}Z`)
+      .join('');
+    return `M-10000 -10000H20000V20000H-10000Z${holes}`;
+  }, [gates]);
 
   // Render completed wires
   const wireElements = useMemo(() => {
@@ -80,7 +91,7 @@ export default function WireSvgOverlay({
           }}
         >
           {/* Invisible, wider stroke so a fingertip can tap a thin wire. */}
-          <path d={path} className="wire-hit" fill="none" stroke="transparent" />
+          <path d={path} className="wire-hit" fill="none" stroke="transparent" clipPath={`url(#${clipId})`} />
           <path
             d={path}
             fill="none"
@@ -98,7 +109,7 @@ export default function WireSvgOverlay({
         </g>
       );
     });
-  }, [wires, gates, switchPositions, outputPosition, portValues, selectedWireId, selectWire]);
+  }, [wires, gates, switchPositions, outputPosition, portValues, selectedWireId, selectWire, clipId]);
 
   // Render drag wire
   let dragWireElement = null;
@@ -157,6 +168,11 @@ export default function WireSvgOverlay({
       className="absolute top-0 left-0"
       style={{ pointerEvents: 'none' }}
     >
+      <defs>
+        <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
+          <path d={hitClipPath} clipRule="evenodd" />
+        </clipPath>
+      </defs>
       <g style={{ pointerEvents: draggingWireFrom ? 'none' : 'auto' }}>{wireElements}</g>
       {dragWireElement}
     </svg>
