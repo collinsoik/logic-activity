@@ -12,6 +12,9 @@ export interface UiSlice {
   draggedGateType: GateType | null;
   /** Gate chosen by tapping a palette card; the next tap on the canvas places it. */
   pendingGateType: GateType | null;
+  /** Gate being moved on the board right now (its delete button hides meanwhile). */
+  draggingGateId: string | null;
+  setDraggingGateId: (id: string | null) => void;
   selectGate: (id: string | null) => void;
   selectWire: (id: string | null) => void;
   startWireDrag: (portId: string) => void;
@@ -37,6 +40,7 @@ export const createUiSlice: StateCreator<UiSlice, [], [], UiSlice> = (set) => ({
   canvasWorld: { width: 800, height: 600 },
   goalSheetOpen: false,
   pendingGateType: null,
+  draggingGateId: null,
 
   selectGate: (id) => {
     set({ selectedGateId: id, selectedWireId: null });
@@ -73,6 +77,10 @@ export const createUiSlice: StateCreator<UiSlice, [], [], UiSlice> = (set) => ({
 
   setGoalSheetOpen: (open) => {
     set({ goalSheetOpen: open });
+  },
+
+  setDraggingGateId: (id) => {
+    set({ draggingGateId: id });
   },
 
   setPendingGateType: (type) => {

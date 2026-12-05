@@ -20,8 +20,8 @@ export default function GateTray() {
   const [announcement, setAnnouncement] = useState('');
 
   const addGate = (type: GateType) => {
-    const { canvasWorld, gates } = useStore.getState();
-    const id = addGateAtFreeSpot(type, canvasWorld);
+    const { gates } = useStore.getState();
+    const id = addGateAtFreeSpot(type);
     // Highlight the new gate so it is easy to spot.
     selectGate(id);
     setAnnouncement(`${type} gate added. ${gates.length + 1} on the board.`);

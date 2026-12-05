@@ -33,12 +33,15 @@ export default function SelectionActions({
   const selectedGateId = useStore((s) => s.selectedGateId);
   const selectedWireId = useStore((s) => s.selectedWireId);
   const draggingWireFrom = useStore((s) => s.draggingWireFrom);
+  const draggingGateId = useStore((s) => s.draggingGateId);
   const removeGate = useStore((s) => s.removeGate);
   const removeWire = useStore((s) => s.removeWire);
   const selectGate = useStore((s) => s.selectGate);
   const selectWire = useStore((s) => s.selectWire);
 
-  if (!stage || draggingWireFrom) return null;
+  // Hidden while a wire or gate is being dragged: the button would be left
+  // behind at the old position (or cover the finger).
+  if (!stage || draggingWireFrom || draggingGateId) return null;
 
   let anchor: Point | null = null;
   let label = '';

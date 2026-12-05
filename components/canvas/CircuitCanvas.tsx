@@ -15,6 +15,7 @@ import { useCanvasPointerInput } from '@/hooks/useCanvasPointerInput';
 import { GATE_DEFINITIONS } from '@/lib/gate-defs';
 import { KonvaEventObject } from 'konva/lib/Node';
 import { computeCanvasView } from '@/lib/viewport';
+import { OUTPUT_NODE_Y } from '@/config/constants';
 
 export default function CircuitCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -33,15 +34,22 @@ export default function CircuitCanvas() {
   // Fit the circuit to the container. `width`/`height` below are WORLD units
   // (what gates, wires, switches and the bulb are laid out in); `scale`
   // converts world -> screen pixels. On desktop scale is 1 and world ===
-  // container, so nothing changes there.
+  // container, so nothing changes there. The scale depends only on the
+  // container size; gates are kept on the board instead (see lib/viewport).
   const { scale, worldWidth: width, worldHeight: height } = useMemo(
-    () => computeCanvasView(containerWidth, containerHeight, gates),
-    [containerWidth, containerHeight, gates]
+    () => computeCanvasView(containerWidth, containerHeight),
+    [containerWidth, containerHeight]
   );
   const setCanvasWorld = useStore((s) => s.setCanvasWorld);
+  const fitGatesToWorld = useStore((s) => s.fitGatesToWorld);
   useEffect(() => {
     setCanvasWorld({ width, height });
-  }, [width, height, setCanvasWorld]);
+    // After a resize/rotation, bring gates that are now off the board (or in
+    // the A/B/C row) back on. Wait for the size to settle first: rotating
+    // can report a few intermediate sizes.
+    const timer = window.setTimeout(() => fitGatesToWorld({ width, height }), 200);
+    return () => window.clearTimeout(timer);
+  }, [width, height, setCanvasWorld, fitGatesToWorld]);
 
   const wires = useStore((s) => s.wires);
   const switchValues = useStore((s) => s.switchValues);
@@ -74,10 +82,7 @@ export default function CircuitCanvas() {
   }, [inputs, width, height]);
 
   // Output node position (where wires attach, beneath the bulb)
-  const outputPosition = useMemo(
-    () => ({ x: width / 2, y: 110 }),
-    [width, height]
-  );
+  const outputPosition = useMemo(() => ({ x: width / 2, y: OUTPUT_NODE_Y }), [width]);
 
   // Evaluate circuit
   const { portValues } = useMemo(

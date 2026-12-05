@@ -1,11 +1,12 @@
 'use client';
 
+import { useRef } from 'react';
 import { Group, Rect, Text, Circle, Shape } from 'react-konva';
 import { Gate } from '@/lib/types';
 import { GATE_WIDTH, GATE_HEIGHT, PORT_RADIUS, COLORS } from '@/config/constants';
 import { GATE_DEFINITIONS, getPortPositions } from '@/lib/gate-defs';
 import { useStore } from '@/store';
-import { snapToGrid } from '@/lib/snap';
+import { gateBounds, clampToBounds } from '@/lib/viewport';
 import { KonvaEventObject } from 'konva/lib/Node';
 import Konva from 'konva';
 
@@ -77,14 +78,26 @@ export default function GateShape({ gate, portValues }: GateShapeProps) {
   const moveGate = useStore((s) => s.moveGate);
   const selectGate = useStore((s) => s.selectGate);
   const selectedGateId = useStore((s) => s.selectedGateId);
+  const setDraggingGateId = useStore((s) => s.setDraggingGateId);
   const isSelected = selectedGateId === gate.id;
+  const groupRef = useRef<Konva.Group>(null);
 
   const ports = getPortPositions(gate.id, gate.type, 0, 0);
 
+  // Keep the gate (and all its ports) on the visible board, clear of the
+  // A/B/C row, while it is dragged. Konva works in absolute (screen) pixels
+  // here, so convert through the stage scale.
+  const dragBoundFunc = (pos: Konva.Vector2d) => {
+    const scale = groupRef.current?.getStage()?.scaleX() || 1;
+    const p = clampToBounds(pos.x / scale, pos.y / scale, gateBounds(useStore.getState().canvasWorld));
+    return { x: p.x * scale, y: p.y * scale };
+  };
+
   const handleDragEnd = (e: KonvaEventObject<DragEvent>) => {
-    const pos = snapToGrid(e.target.x(), e.target.y());
-    moveGate(gate.id, pos.x, pos.y);
-    e.target.position({ x: pos.x, y: pos.y });
+    setDraggingGateId(null);
+    moveGate(gate.id, e.target.x(), e.target.y());
+    const placed = useStore.getState().gates.find((g) => g.id === gate.id);
+    if (placed) e.target.position({ x: placed.x, y: placed.y });
   };
 
   // Wires are started from ports by the canvas (geometric, finger-sized hit
@@ -102,8 +115,11 @@ export default function GateShape({ gate, portValues }: GateShapeProps) {
       name="gate"
       x={gate.x}
       y={gate.y}
+      ref={groupRef}
       draggable
+      dragBoundFunc={dragBoundFunc}
       onPointerDown={handlePointerDown}
+      onDragStart={() => setDraggingGateId(gate.id)}
       onDragEnd={handleDragEnd}
       onClick={() => selectGate(gate.id)}
       onTap={() => selectGate(gate.id)}
