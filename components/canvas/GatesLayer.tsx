@@ -6,27 +6,15 @@ import GateShape from './GateShape';
 
 interface GatesLayerProps {
   portValues: Map<string, boolean>;
-  onPortMouseDown: (portId: string, x: number, y: number) => void;
-  onPortMouseUp: (portId: string) => void;
 }
 
-export default function GatesLayer({
-  portValues,
-  onPortMouseDown,
-  onPortMouseUp,
-}: GatesLayerProps) {
+export default function GatesLayer({ portValues }: GatesLayerProps) {
   const gates = useStore((s) => s.gates);
 
   return (
     <Layer>
       {gates.map((gate) => (
-        <GateShape
-          key={gate.id}
-          gate={gate}
-          portValues={portValues}
-          onPortMouseDown={onPortMouseDown}
-          onPortMouseUp={onPortMouseUp}
-        />
+        <GateShape key={gate.id} gate={gate} portValues={portValues} />
       ))}
     </Layer>
   );

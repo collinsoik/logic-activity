@@ -1,7 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { GateType } from '@/lib/types';
 import { GATE_DEFINITIONS } from '@/lib/gate-defs';
+import { beginPaletteDrag } from '@/lib/palette-drag';
+import { useStore } from '@/store';
 
 interface GateCardProps {
   type: GateType;
@@ -86,17 +89,44 @@ function GateSymbol({ type }: { type: GateType }) {
 
 export default function GateCard({ type }: GateCardProps) {
   const def = GATE_DEFINITIONS[type];
+  const pendingGateType = useStore((s) => s.pendingGateType);
+  const setPendingGateType = useStore((s) => s.setPendingGateType);
+  const setDraggedGateType = useStore((s) => s.setDraggedGateType);
+  const [lifted, setLifted] = useState(false);
+  const isPending = pendingGateType === type;
 
-  const handleDragStart = (e: React.DragEvent) => {
-    e.dataTransfer.setData('gateType', type);
-    e.dataTransfer.effectAllowed = 'copy';
+  // Pointer Events drag (mouse, finger or pen) instead of HTML5 drag-and-drop,
+  // which iOS Safari never starts from touch. A tap/click without dragging
+  // selects the gate for tap-to-place: the next tap on the canvas places it.
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    beginPaletteDrag(e.nativeEvent, {
+      type,
+      source: e.currentTarget,
+      onTap: () => {
+        const current = useStore.getState().pendingGateType;
+        setPendingGateType(current === type ? null : type);
+      },
+      onDragChange: (dragging) => {
+        setLifted(dragging);
+        setDraggedGateType(dragging ? type : null);
+        if (dragging) setPendingGateType(null);
+      },
+    });
   };
 
   return (
     <div
-      draggable
-      onDragStart={handleDragStart}
-      className="flex flex-col items-center gap-1 p-3 rounded-lg bg-surface-light/50 border border-white/5 cursor-grab active:cursor-grabbing hover:border-accent/30 hover:bg-surface-light transition-all"
+      role="button"
+      aria-pressed={isPending}
+      aria-label={`${def.label} gate: drag onto the canvas, or tap then tap the canvas`}
+      data-gate-type={type}
+      onPointerDown={handlePointerDown}
+      onDragStart={(e) => e.preventDefault()}
+      className={`flex flex-col items-center gap-1 p-3 rounded-lg border cursor-grab active:cursor-grabbing transition-all touch-none select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent] ${
+        isPending
+          ? 'border-accent bg-accent/15 ring-2 ring-accent/60'
+          : 'bg-surface-light/50 border-white/5 hover:border-accent/30 hover:bg-surface-light'
+      } ${lifted ? 'opacity-40 scale-95' : ''}`}
     >
       <GateSymbol type={type} />
       <span className="text-xs font-bold text-foreground/80">{def.label}</span>

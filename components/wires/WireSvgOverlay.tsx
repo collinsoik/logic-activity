@@ -4,7 +4,7 @@ import { useStore } from '@/store';
 import { COLORS } from '@/config/constants';
 import { computeWirePath } from '@/lib/wire-routing';
 import { getPortPositions } from '@/lib/gate-defs';
-import { Gate, Wire as WireType } from '@/lib/types';
+import { Gate } from '@/lib/types';
 import { useMemo } from 'react';
 
 interface WireSvgOverlayProps {
@@ -52,11 +52,9 @@ export default function WireSvgOverlay({
   const gates = useStore((s) => s.gates);
   const selectedWireId = useStore((s) => s.selectedWireId);
   const selectWire = useStore((s) => s.selectWire);
-  const removeWire = useStore((s) => s.removeWire);
   const draggingWireFrom = useStore((s) => s.draggingWireFrom);
   const draggingWireTo = useStore((s) => s.draggingWireTo);
-  const startWireDrag = useStore((s) => s.startWireDrag);
-  const updateWireDrag = useStore((s) => s.updateWireDrag);
+  const draggingWireTarget = useStore((s) => s.draggingWireTarget);
 
   // Render completed wires
   const wireElements = useMemo(() => {
@@ -70,44 +68,37 @@ export default function WireSvgOverlay({
       const signal = portValues.get(wire.fromPortId);
       const isSelected = selectedWireId === wire.id;
 
+      // Dragging from a wire's end (it sits on a port) is handled by the
+      // canvas' port hit test, which runs before this element sees the press.
       return (
-        <path
+        <g
           key={wire.id}
-          d={path}
-          fill="none"
-          stroke={
-            isSelected
-              ? COLORS.selectedStroke
-              : signal
-                ? COLORS.wireOn
-                : COLORS.wireOff
-          }
-          strokeWidth={signal ? 3 : 2}
-          className="wire-path"
-          onMouseDown={(event) => {
-            const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
-            if (!bounds) return;
-            const pointerX = event.clientX - bounds.left;
-            const pointerY = event.clientY - bounds.top;
-            const endpoint = [
-              { id: wire.fromPortId, ...from },
-              { id: wire.toPortId, ...to },
-            ].find((port) => Math.hypot(port.x - pointerX, port.y - pointerY) <= 10);
-            if (endpoint) {
-              event.stopPropagation();
-              startWireDrag(endpoint.id);
-              updateWireDrag(endpoint.x, endpoint.y);
-            }
-          }}
+          className="wire-group"
           onClick={(e) => {
             e.stopPropagation();
             selectWire(wire.id);
           }}
-          strokeLinecap="round"
-        />
+        >
+          {/* Invisible, wider stroke so a fingertip can tap a thin wire. */}
+          <path d={path} className="wire-hit" fill="none" stroke="transparent" />
+          <path
+            d={path}
+            fill="none"
+            stroke={
+              isSelected
+                ? COLORS.selectedStroke
+                : signal
+                  ? COLORS.wireOn
+                  : COLORS.wireOff
+            }
+            strokeWidth={signal ? 3 : 2}
+            className="wire-path"
+            strokeLinecap="round"
+          />
+        </g>
       );
     });
-  }, [wires, gates, switchPositions, outputPosition, portValues, selectedWireId, selectWire, startWireDrag, updateWireDrag]);
+  }, [wires, gates, switchPositions, outputPosition, portValues, selectedWireId, selectWire]);
 
   // Render drag wire
   let dragWireElement = null;
@@ -125,16 +116,36 @@ export default function WireSvgOverlay({
         draggingWireTo.x,
         draggingWireTo.y
       );
+      const target = draggingWireTarget
+        ? getPortPosition(draggingWireTarget, gates, switchPositions, outputPosition)
+        : null;
       dragWireElement = (
-        <path
-          d={path}
-          fill="none"
-          stroke={COLORS.wireDrag}
-          strokeWidth={2}
-          strokeDasharray="6 3"
-          opacity={0.8}
-          strokeLinecap="round"
-        />
+        <>
+          {/* Touch feedback (fingers have no hover): ring the port the wire
+              starts from and the port it will connect to if released now. */}
+          <circle cx={from.x} cy={from.y} r={13} fill="none" stroke={COLORS.wireDrag} strokeWidth={2} opacity={0.7} />
+          {target && (
+            <circle
+              data-wire-snap-target={draggingWireTarget}
+              cx={target.x}
+              cy={target.y}
+              r={16}
+              fill={COLORS.portHoverValid}
+              fillOpacity={0.2}
+              stroke={COLORS.portHoverValid}
+              strokeWidth={3}
+            />
+          )}
+          <path
+            d={path}
+            fill="none"
+            stroke={target ? COLORS.portHoverValid : COLORS.wireDrag}
+            strokeWidth={target ? 3 : 2}
+            strokeDasharray="6 3"
+            opacity={0.8}
+            strokeLinecap="round"
+          />
+        </>
       );
     }
   }
