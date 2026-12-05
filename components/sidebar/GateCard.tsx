@@ -1,14 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import { GateType } from '@/lib/types';
 import { GATE_DEFINITIONS } from '@/lib/gate-defs';
+import { beginPaletteDrag, suppressNativeTouch } from '@/lib/palette-drag';
+import { useStore } from '@/store';
 
 interface GateCardProps {
   type: GateType;
 }
 
 // Gate symbols oriented upward: inputs at bottom, output at top
-function GateSymbol({ type }: { type: GateType }) {
+export function GateSymbol({ type }: { type: GateType }) {
   const w = 50;
   const h = 50;
 
@@ -86,17 +89,78 @@ function GateSymbol({ type }: { type: GateType }) {
 
 export default function GateCard({ type }: GateCardProps) {
   const def = GATE_DEFINITIONS[type];
+  const pendingGateType = useStore((s) => s.pendingGateType);
+  const setPendingGateType = useStore((s) => s.setPendingGateType);
+  const setDraggedGateType = useStore((s) => s.setDraggedGateType);
+  const [lifted, setLifted] = useState(false);
+  const isPending = pendingGateType === type;
 
-  const handleDragStart = (e: React.DragEvent) => {
-    e.dataTransfer.setData('gateType', type);
-    e.dataTransfer.effectAllowed = 'copy';
+  const togglePending = () => {
+    const current = useStore.getState().pendingGateType;
+    setPendingGateType(current === type ? null : type);
+  };
+
+  // Keyboard / assistive tech: toggle, then move focus to the board's
+  // "Place in the middle" button so the gate can be placed without a pointer.
+  const activateFromKeyboard = () => {
+    togglePending();
+    if (useStore.getState().pendingGateType === type) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-place-pending]')?.focus()
+      );
+    }
+  };
+
+  // Pointer Events drag (mouse, finger or pen) instead of HTML5 drag-and-drop,
+  // which iOS Safari never starts from touch. A tap/click without dragging
+  // selects the gate for tap-to-place: the next tap on the canvas places it.
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    beginPaletteDrag(e.nativeEvent, {
+      type,
+      source: e.currentTarget,
+      onTap: togglePending,
+      onDragChange: (dragging) => {
+        setLifted(dragging);
+        setDraggedGateType(dragging ? type : null);
+        if (dragging) setPendingGateType(null);
+      },
+    });
   };
 
   return (
     <div
-      draggable
-      onDragStart={handleDragStart}
-      className="flex flex-col items-center gap-1 p-3 rounded-lg bg-surface-light/50 border border-white/5 cursor-grab active:cursor-grabbing hover:border-accent/30 hover:bg-surface-light transition-all"
+      ref={suppressNativeTouch}
+      role="button"
+      tabIndex={0}
+      aria-pressed={isPending}
+      aria-label={`${def.label} gate: drag onto the board, or select it and then choose a spot on the board`}
+      data-gate-type={type}
+      onPointerDown={handlePointerDown}
+      // Pointer taps are handled by onTap above; only keyboard / assistive
+      // tech activation (which reports detail 0) comes through here.
+      onClick={(e) => {
+        if (e.detail === 0) activateFromKeyboard();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.repeat) {
+          e.preventDefault();
+          activateFromKeyboard();
+        } else if (e.key === ' ') {
+          e.preventDefault(); // no page scroll; activates on keyup like a button
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === ' ') {
+          e.preventDefault();
+          activateFromKeyboard();
+        }
+      }}
+      onDragStart={(e) => e.preventDefault()}
+      className={`flex flex-col items-center gap-1 p-3 rounded-lg border cursor-grab focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 active:cursor-grabbing transition-all touch-none select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent] ${
+        isPending
+          ? 'border-accent bg-accent/15 ring-2 ring-accent/60'
+          : 'bg-surface-light/50 border-white/5 hover:border-accent/30 hover:bg-surface-light'
+      } ${lifted ? 'opacity-40 scale-95' : ''}`}
     >
       <GateSymbol type={type} />
       <span className="text-xs font-bold text-foreground/80">{def.label}</span>

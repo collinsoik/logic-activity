@@ -11,7 +11,10 @@ export interface VersusSlice {
   versusChallenge: VersusChallenge | null;
   stopwatchStartTime: number | null;
   stopwatchElapsed: number | null;
+  /** Message shown when "Done" is pressed on an incomplete circuit. */
+  versusError: string | null;
 
+  setVersusError: (error: string | null) => void;
   enterVersusMode: () => void;
   exitVersusMode: () => void;
   setVersusInputCount: (count: 1 | 2 | 3) => void;
@@ -34,6 +37,11 @@ export const createVersusSlice: StateCreator<
   versusChallenge: null,
   stopwatchStartTime: null,
   stopwatchElapsed: null,
+  versusError: null,
+
+  setVersusError: (error) => {
+    set({ versusError: error });
+  },
 
   enterVersusMode: () => {
     get().clearCircuit();
@@ -44,6 +52,7 @@ export const createVersusSlice: StateCreator<
       versusChallenge: null,
       stopwatchStartTime: null,
       stopwatchElapsed: null,
+      versusError: null,
     });
   },
 
@@ -56,6 +65,7 @@ export const createVersusSlice: StateCreator<
       versusChallenge: null,
       stopwatchStartTime: null,
       stopwatchElapsed: null,
+      versusError: null,
     });
   },
 
@@ -67,11 +77,11 @@ export const createVersusSlice: StateCreator<
     get().clearCircuit();
     get().resetResults();
     get().setSwitchValues({ A: false, B: false, C: false });
-    set({ versusPhase: 'build', versusChallenge: null, stopwatchStartTime: null, stopwatchElapsed: null });
+    set({ versusPhase: 'build', versusChallenge: null, stopwatchStartTime: null, stopwatchElapsed: null, versusError: null });
   },
 
   finishBuildPhase: (challenge) => {
-    set({ versusChallenge: challenge });
+    set({ versusChallenge: challenge, versusError: null });
   },
 
   startGuessPhase: () => {
@@ -98,6 +108,7 @@ export const createVersusSlice: StateCreator<
       versusChallenge: null,
       stopwatchStartTime: null,
       stopwatchElapsed: null,
+      versusError: null,
     });
   },
 });
