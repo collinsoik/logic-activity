@@ -87,8 +87,10 @@ export default function WireSvgOverlay({
           onMouseDown={(event) => {
             const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
             if (!bounds) return;
-            const pointerX = event.clientX - bounds.left;
-            const pointerY = event.clientY - bounds.top;
+            // The overlay may be CSS-scaled to fit small screens: convert to world units.
+            const toWorld = bounds.width > 0 ? width / bounds.width : 1;
+            const pointerX = (event.clientX - bounds.left) * toWorld;
+            const pointerY = (event.clientY - bounds.top) * toWorld;
             const endpoint = [
               { id: wire.fromPortId, ...from },
               { id: wire.toPortId, ...to },
@@ -107,7 +109,7 @@ export default function WireSvgOverlay({
         />
       );
     });
-  }, [wires, gates, switchPositions, outputPosition, portValues, selectedWireId, selectWire, startWireDrag, updateWireDrag]);
+  }, [wires, gates, switchPositions, outputPosition, portValues, selectedWireId, selectWire, startWireDrag, updateWireDrag, width]);
 
   // Render drag wire
   let dragWireElement = null;

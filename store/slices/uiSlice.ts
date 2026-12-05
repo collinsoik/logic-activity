@@ -13,6 +13,12 @@ export interface UiSlice {
   updateWireDrag: (x: number, y: number) => void;
   endWireDrag: () => void;
   setDraggedGateType: (type: GateType | null) => void;
+  /** Visible canvas size in world units (kept in sync by CircuitCanvas). */
+  canvasWorld: { width: number; height: number };
+  setCanvasWorld: (size: { width: number; height: number }) => void;
+  /** Phone layout: whether the goal / truth-table sheet is open. */
+  goalSheetOpen: boolean;
+  setGoalSheetOpen: (open: boolean) => void;
 }
 
 export const createUiSlice: StateCreator<UiSlice, [], [], UiSlice> = (set) => ({
@@ -21,6 +27,8 @@ export const createUiSlice: StateCreator<UiSlice, [], [], UiSlice> = (set) => ({
   draggingWireFrom: null,
   draggingWireTo: null,
   draggedGateType: null,
+  canvasWorld: { width: 800, height: 600 },
+  goalSheetOpen: false,
 
   selectGate: (id) => {
     set({ selectedGateId: id, selectedWireId: null });
@@ -44,5 +52,18 @@ export const createUiSlice: StateCreator<UiSlice, [], [], UiSlice> = (set) => ({
 
   setDraggedGateType: (type) => {
     set({ draggedGateType: type });
+  },
+
+  setCanvasWorld: (size) => {
+    set((state) =>
+      state.canvasWorld.width === size.width &&
+      state.canvasWorld.height === size.height
+        ? state
+        : { canvasWorld: size }
+    );
+  },
+
+  setGoalSheetOpen: (open) => {
+    set({ goalSheetOpen: open });
   },
 });

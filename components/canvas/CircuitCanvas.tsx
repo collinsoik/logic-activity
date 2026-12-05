@@ -11,12 +11,36 @@ import { evaluateCircuit, hasCycle } from '@/lib/circuit-eval';
 import { useActiveInputs } from '@/hooks/useActiveInputs';
 import { GATE_DEFINITIONS, getPortPositions } from '@/lib/gate-defs';
 import { KonvaEventObject } from 'konva/lib/Node';
+import { computeCanvasView } from '@/lib/viewport';
 
 export default function CircuitCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { width, height } = useCanvasSize(containerRef);
+  const { width: containerWidth, height: containerHeight } = useCanvasSize(containerRef);
 
   const gates = useStore((s) => s.gates);
+
+  // Fit the circuit to the container. `width`/`height` below are WORLD units
+  // (what gates, wires, switches and the bulb are laid out in); `scale`
+  // converts world -> screen pixels. On desktop scale is 1 and world ===
+  // container, so nothing changes there.
+  const { scale, worldWidth: width, worldHeight: height } = useMemo(
+    () => computeCanvasView(containerWidth, containerHeight, gates),
+    [containerWidth, containerHeight, gates]
+  );
+  const setCanvasWorld = useStore((s) => s.setCanvasWorld);
+  useEffect(() => {
+    setCanvasWorld({ width, height });
+  }, [width, height, setCanvasWorld]);
+
+  // Convert a client (screen) point to world coordinates.
+  const clientToWorld = useCallback(
+    (clientX: number, clientY: number) => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return null;
+      return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+    },
+    [scale]
+  );
   const wires = useStore((s) => s.wires);
   const switchValues = useStore((s) => s.switchValues);
   const addGate = useStore((s) => s.addGate);
@@ -68,14 +92,12 @@ export default function CircuitCanvas() {
       const gateType = e.dataTransfer.getData('gateType');
       if (!gateType) return;
 
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
+      const point = clientToWorld(e.clientX, e.clientY);
+      if (!point) return;
 
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      addGate(gateType as 'AND' | 'OR' | 'NOT' | 'XOR', x, y);
+      addGate(gateType as 'AND' | 'OR' | 'NOT' | 'XOR', point.x, point.y);
     },
-    [addGate]
+    [addGate, clientToWorld]
   );
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -149,11 +171,11 @@ export default function CircuitCanvas() {
   const handleMouseMove = useCallback(
     (e: React.MouseEvent) => {
       if (!draggingWireFrom) return;
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      updateWireDrag(e.clientX - rect.left, e.clientY - rect.top);
+      const point = clientToWorld(e.clientX, e.clientY);
+      if (!point) return;
+      updateWireDrag(point.x, point.y);
     },
-    [draggingWireFrom, updateWireDrag]
+    [draggingWireFrom, updateWireDrag, clientToWorld]
   );
 
   const handleMouseUp = useCallback(() => {
@@ -226,8 +248,10 @@ export default function CircuitCanvas() {
       onMouseUp={handleMouseUp}
     >
       <Stage
-        width={width}
-        height={height}
+        width={containerWidth}
+        height={containerHeight}
+        scaleX={scale}
+        scaleY={scale}
         onClick={handleStageClick}
       >
         <Layer>
@@ -240,6 +264,17 @@ export default function CircuitCanvas() {
         />
       </Stage>
 
+      {/* HTML/SVG overlays share the stage's world coordinates via one CSS scale. */}
+      <div
+        className="absolute left-0 top-0"
+        style={{
+          width,
+          height,
+          transform: scale !== 1 ? `scale(${scale})` : undefined,
+          transformOrigin: '0 0',
+          pointerEvents: 'none',
+        }}
+      >
       <WireSvgOverlay
         width={width}
         height={height}
@@ -379,6 +414,7 @@ export default function CircuitCanvas() {
           </div>
         );
       })()}
+      </div>
     </div>
   );
 }

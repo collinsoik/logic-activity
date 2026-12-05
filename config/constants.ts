@@ -35,3 +35,10 @@ export const SWITCH_PORT_IDS = {
 } as const;
 
 export const OUTPUT_PORT_ID = 'output-in-0';
+
+// Smallest logical ("world") canvas the circuit is designed for. When the
+// on-screen canvas is smaller than this (phones), the whole stage is scaled
+// down to fit instead of clipping or scrolling. Desktop canvases are larger,
+// so they keep a 1:1 scale.
+export const MIN_WORLD_WIDTH = 340;
+export const MIN_WORLD_HEIGHT = 380;
