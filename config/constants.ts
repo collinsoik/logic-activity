@@ -3,7 +3,12 @@ export const MIN_GATE_DISTANCE = 120;
 export const GATE_WIDTH = 100;
 export const GATE_HEIGHT = 80;
 export const PORT_RADIUS = 8;
+// Mouse: how close (screen px) a release must be to a port to connect a wire.
 export const PORT_HIT_RADIUS = 15;
+// Touch/pen: fingertip-sized hit radius (screen px) for starting a wire on a port.
+export const TOUCH_PORT_START_RADIUS = 24;
+// Touch/pen: how far (screen px) a released wire end snaps to the nearest compatible port.
+export const TOUCH_PORT_SNAP_RADIUS = 40;
 
 export const COLORS = {
   grid: '#1e293b',
