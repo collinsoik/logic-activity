@@ -31,7 +31,9 @@ export default function GateTray() {
     <div
       role="group"
       aria-label="Add a gate"
-      className="flex h-full gap-1.5 border-t border-white/10 bg-surface px-2 pb-2 pt-1.5 landscape-compact:flex-col landscape-compact:justify-center landscape-compact:border-r landscape-compact:border-t-0 landscape-compact:py-2"
+      // Portrait: a row under the board. Landscape: a left rail. Short
+      // landscape: a 2 x 2 grid so all four gates fit down to ~220px tall.
+      className="flex h-full gap-1.5 border-t border-white/10 bg-surface px-2 pb-2 pt-1.5 landscape-compact:h-auto landscape-compact:min-h-full landscape-compact:flex-col landscape-compact:justify-center landscape-compact:border-r landscape-compact:border-t-0 landscape-compact:py-2 landscape-short:grid landscape-short:grid-cols-2 landscape-short:content-center landscape-short:gap-1 landscape-short:py-1.5"
     >
       {GATE_TYPES.map((type) => (
         <button
@@ -55,9 +57,9 @@ export default function GateTray() {
           }}
           aria-label={`Add ${type} gate`}
           title={GATE_DEFINITIONS[type].description}
-          className="flex touch-none select-none [-webkit-touch-callout:none] min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-white/10 bg-surface-light/70 px-1 text-sm font-bold text-foreground hover:border-blue-400/50 hover:bg-surface-light active:bg-white/15 focus-visible:outline-2 focus-visible:outline-blue-300 landscape-compact:min-h-14 landscape-compact:w-16 landscape-compact:flex-none landscape-compact:flex-col landscape-compact:gap-0"
+          className="flex touch-none select-none [-webkit-touch-callout:none] min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-white/10 bg-surface-light/70 px-1 text-sm font-bold text-foreground hover:border-blue-400/50 hover:bg-surface-light active:bg-white/15 focus-visible:outline-2 focus-visible:outline-blue-300 landscape-compact:min-h-14 landscape-compact:w-16 landscape-compact:flex-none landscape-compact:flex-col landscape-compact:gap-0 landscape-short:min-h-12 landscape-short:w-[3.25rem] landscape-short:text-xs"
         >
-          <span aria-hidden="true" className="[&_svg]:size-7 landscape-compact:[&_svg]:size-6">
+          <span aria-hidden="true" className="[&_svg]:size-7 landscape-compact:[&_svg]:size-6 landscape-short:[&_svg]:size-5">
             <GateSymbol type={type} />
           </span>
           <span>{type}</span>

@@ -20,6 +20,18 @@
   }
 }
 
+/*
+ * "landscape-short" = landscape phones too short for single-column side rails
+ * (browser toolbars showing, small phones): the rails switch to two columns
+ * so every control stays on screen. Registered after landscape-compact so
+ * its utilities win.
+ */
+@custom-variant landscape-short {
+  @media (max-height: 319.98px) and (orientation: landscape) {
+    @slot;
+  }
+}
+
 :root {
   --background: #0f172a;
   --foreground: #e2e8f0;
@@ -124,6 +136,13 @@ body {
       "header header header" auto
       "tray canvas dock" minmax(0, 1fr)
       / auto minmax(0, 1fr) auto;
+  }
+  /* Side rails: if they ever outgrow the screen they scroll instead of
+     clipping controls (the layouts above are sized so they normally fit). */
+  .ga-tray,
+  .ga-dock {
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

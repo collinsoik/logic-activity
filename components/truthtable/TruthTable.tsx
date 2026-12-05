@@ -5,7 +5,7 @@ import { LEVELS } from '@/lib/levels';
 import { useActiveInputs } from '@/hooks/useActiveInputs';
 import { evaluateCircuit } from '@/lib/circuit-eval';
 import LedCell from './LedCell';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 interface TruthTableProps {
   /** 'panel' = desktop side column (default); 'sheet' = phone goal sheet. */
@@ -25,6 +25,13 @@ export default function TruthTable({ variant = 'panel' }: TruthTableProps) {
 
   const inputs = useActiveInputs();
   const rowCount = Math.pow(2, inputs.length);
+
+  // Keep the row being tested in view (8-row tables scroll on short screens).
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+  useEffect(() => {
+    if (currentRunRow === null) return;
+    rowRefs.current[currentRunRow]?.scrollIntoView({ block: 'nearest' });
+  }, [currentRunRow]);
 
   const isBuildPhase = appMode === 'versus' && versusPhase === 'build';
   const isGuessPhase = appMode === 'versus' && versusPhase === 'guess';
@@ -90,15 +97,15 @@ export default function TruthTable({ variant = 'panel' }: TruthTableProps) {
                 </th>
               ))}
               {isBuildPhase ? (
-                <th className="px-2 py-1.5 text-center font-mono text-foreground/50 border-l border-white/10">
+                <th className={`px-2 py-1.5 text-center font-mono border-l border-white/10 ${isSheet ? 'text-foreground/85' : 'text-foreground/50'}`}>
                   Out
                 </th>
               ) : (
                 <>
-                  <th className="px-2 py-1.5 text-center font-mono text-foreground/50 border-l border-white/10">
+                  <th className={`px-2 py-1.5 text-center font-mono border-l border-white/10 ${isSheet ? 'text-foreground/85' : 'text-foreground/50'}`}>
                     {isSheet ? 'Goal' : 'Exp'}
                   </th>
-                  <th className="px-2 py-1.5 text-center font-mono text-foreground/50">
+                  <th className={`px-2 py-1.5 text-center font-mono ${isSheet ? 'text-foreground/85' : 'text-foreground/50'}`}>
                     {isSheet ? 'Yours' : 'Act'}
                   </th>
                 </>
@@ -116,6 +123,9 @@ export default function TruthTable({ variant = 'panel' }: TruthTableProps) {
               return (
                 <tr
                   key={rowIdx}
+                  ref={(el) => {
+                    rowRefs.current[rowIdx] = el;
+                  }}
                   className={`border-b border-white/5 transition-colors ${
                     isCurrentRow ? (isSheet ? 'bg-accent/25' : 'bg-accent/10') : ''
                   } ${isSheet ? 'h-10 landscape-compact:h-8' : ''}`}

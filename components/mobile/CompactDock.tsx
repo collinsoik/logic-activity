@@ -8,7 +8,7 @@ import { useLevelActions } from '@/hooks/useLevelActions';
 import { useVersusActions } from '@/hooks/useVersusActions';
 import { evaluateCircuit } from '@/lib/circuit-eval';
 import Led from '@/components/shared/Led';
-import { CheckIcon, CloseIcon, PlayIcon } from './icons';
+import { CheckIcon, PlayIcon } from './icons';
 
 /** Big, labelled A/B/C toggle (the desktop toggles are too small to tap). */
 function SwitchButton({ label }: { label: InputLabel }) {
@@ -23,7 +23,7 @@ function SwitchButton({ label }: { label: InputLabel }) {
       disabled={isRunning}
       aria-pressed={value}
       aria-label={`Switch ${label}`}
-      className={`flex min-h-[52px] w-12 flex-col items-center justify-center gap-1 rounded-lg border-2 font-mono text-sm font-bold transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 landscape-compact:min-h-11 landscape-compact:w-[4.25rem] landscape-compact:flex-row landscape-compact:gap-1.5 ${
+      className={`flex min-h-[52px] w-12 flex-col items-center justify-center gap-1 rounded-lg border-2 font-mono text-sm font-bold transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 landscape-compact:min-h-11 landscape-compact:w-[4.25rem] landscape-compact:flex-row landscape-compact:gap-1.5 landscape-short:w-[3.25rem] landscape-short:gap-1 ${
         value
           ? 'border-success bg-success/15 text-green-300'
           : 'border-danger bg-danger/15 text-red-300'
@@ -55,7 +55,7 @@ function OutputIndicator() {
   const text = output === null ? 'not connected' : output ? '1, light on' : '0, light off';
 
   return (
-    <div className="flex w-10 flex-col items-center gap-1" role="status" aria-label={`Output ${text}`}>
+    <div className="flex w-10 shrink-0 flex-col items-center gap-1" role="status" aria-label={`Output ${text}`}>
       <span className="font-mono text-[11px] font-bold text-foreground/80" aria-hidden="true">
         Out
       </span>
@@ -64,8 +64,10 @@ function OutputIndicator() {
   );
 }
 
+// In the landscape rail the button is narrow, so its icon sits above the label;
+// in the two-column short rail it shares a row with the output light.
 const primaryBtn =
-  'inline-flex min-h-12 min-w-[5.5rem] items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-base font-bold text-white shadow hover:bg-blue-500 active:bg-blue-700 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 landscape-compact:min-w-0 landscape-compact:w-[4.25rem] landscape-compact:px-2';
+  'inline-flex min-h-12 min-w-[5.5rem] items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-base font-bold text-white shadow hover:bg-blue-500 active:bg-blue-700 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300 [&_svg]:shrink-0 landscape-compact:min-w-0 landscape-compact:w-[4.25rem] landscape-compact:flex-col landscape-compact:gap-0.5 landscape-compact:px-1 landscape-compact:text-sm landscape-short:min-h-11 landscape-short:w-auto landscape-short:flex-1 landscape-short:flex-row landscape-short:gap-1';
 
 function LevelRunButton() {
   const isRunning = useStore((s) => s.isRunning);
@@ -132,27 +134,6 @@ function VersusPrimaryButton() {
   return null;
 }
 
-function VersusErrorToast() {
-  const { error, setError } = useVersusActions();
-  if (!error) return null;
-  return (
-    <div
-      role="alert"
-      className="absolute bottom-full left-2 right-2 z-20 mb-2 flex items-start gap-2 rounded-xl bg-red-700 p-3 text-sm font-medium text-white shadow-xl landscape-compact:bottom-2 landscape-compact:left-auto landscape-compact:right-full landscape-compact:mb-0 landscape-compact:mr-2 landscape-compact:w-64"
-    >
-      <p className="flex-1 pt-1">{error}</p>
-      <button
-        type="button"
-        onClick={() => setError(null)}
-        aria-label="Dismiss message"
-        className="-m-1 inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10"
-      >
-        <CloseIcon />
-      </button>
-    </div>
-  );
-}
-
 /**
  * Phone control dock: input switches, output light and the main action
  * (Run / Done). A row under the canvas in portrait, a right-hand rail in
@@ -162,21 +143,26 @@ export default function CompactDock() {
   const appMode = useStore((s) => s.appMode);
   const inputs = useActiveInputs();
 
+  // Portrait: one row under the board. Landscape: a right-hand rail with the
+  // switches stacked and Run at the bottom. Short landscape: the switches go
+  // two per row and Run shares the last row with the output light, so
+  // everything fits down to ~220px tall screens.
   return (
-    <div className="relative flex h-full items-center gap-2 border-t border-white/10 bg-surface px-2 py-1.5 landscape-compact:flex-col landscape-compact:border-l landscape-compact:border-t-0 landscape-compact:py-2">
+    <div className="flex h-full items-center gap-2 border-t border-white/10 bg-surface px-2 py-1.5 landscape-compact:min-h-full landscape-compact:h-auto landscape-compact:flex-col landscape-compact:border-l landscape-compact:border-t-0 landscape-compact:py-2 landscape-short:gap-1.5 landscape-short:py-1.5">
       <div
         role="group"
         aria-label="Input switches"
-        className="flex gap-1.5 landscape-compact:flex-col"
+        className="flex gap-1.5 landscape-compact:flex-col landscape-short:grid landscape-short:grid-cols-2 landscape-short:gap-1"
       >
         {inputs.map((label) => (
           <SwitchButton key={label} label={label} />
         ))}
       </div>
-      <OutputIndicator />
-      <div className="flex-1" />
-      {appMode === 'levels' ? <LevelRunButton /> : <VersusPrimaryButton />}
-      {appMode === 'versus' && <VersusErrorToast />}
+      <div className="contents landscape-short:mt-auto landscape-short:flex landscape-short:w-full landscape-short:items-center landscape-short:gap-1">
+        <OutputIndicator />
+        <div className="flex-1 landscape-short:hidden" />
+        {appMode === 'levels' ? <LevelRunButton /> : <VersusPrimaryButton />}
+      </div>
     </div>
   );
 }

@@ -18,6 +18,7 @@ export default function Toolbar() {
   const {
     open: lsOpen,
     setOpen: lsSetOpen,
+    close: lsClose,
     toggle: lsToggle,
     triggerRef: lsTriggerRef,
     panelRef: lsPanelRef,
@@ -33,6 +34,11 @@ export default function Toolbar() {
     },
     [changeLevel, lsSetOpen]
   );
+  // Picked from the list: focus goes back to the level button (not <body>).
+  const pickLevel = (id: number) => {
+    changeLevel(id);
+    lsClose(true);
+  };
 
   if (appMode === 'versus') return <VersusToolbar />;
 
@@ -74,7 +80,7 @@ export default function Toolbar() {
                 <button
                   type="button"
                   key={l.id}
-                  onClick={() => handleLevelChange(l.id)}
+                  onClick={() => pickLevel(l.id)}
                   aria-current={l.id === currentLevelId ? 'true' : undefined}
                   data-autofocus={l.id === currentLevelId ? '' : undefined}
                   className={`w-full text-left px-3 py-2 text-sm hover:bg-white/5 flex items-center gap-2 ${

@@ -9,7 +9,7 @@ import { usePopover, handleListKeyDown } from '@/hooks/usePopover';
 import Stopwatch from '@/components/versus/Stopwatch';
 import OverflowMenu, { MenuItem } from './OverflowMenu';
 import GoalButton from './GoalButton';
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from './icons';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from './icons';
 
 const iconBtn =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-light text-foreground hover:bg-white/10 active:bg-white/15 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-blue-300';
@@ -30,6 +30,18 @@ function useFullscreenItem(): MenuItem[] {
   ];
 }
 
+/** Destructive, so it is listed last and asks for a second tap. */
+function clearItem(onSelect: () => void, disabled: boolean): MenuItem {
+  return {
+    key: 'clear',
+    label: 'Clear circuit',
+    confirmLabel: 'Confirm: clear everything',
+    onSelect,
+    disabled,
+    tone: 'danger',
+  };
+}
+
 function LevelsHeader() {
   const currentLevelId = useStore((s) => s.currentLevelId);
   const isRunning = useStore((s) => s.isRunning);
@@ -40,6 +52,7 @@ function LevelsHeader() {
   const {
     open: pickerOpen,
     setOpen: pickerSetOpen,
+    close: pickerClose,
     toggle: pickerToggle,
     triggerRef: pickerTriggerRef,
     panelRef: pickerPanelRef,
@@ -51,6 +64,11 @@ function LevelsHeader() {
   const changeLevel = (id: number) => {
     handleLevelChange(id);
     pickerSetOpen(false);
+  };
+  // Picked from the list: focus goes back to the level button (not <body>).
+  const pickLevel = (id: number) => {
+    handleLevelChange(id);
+    pickerClose(true);
   };
 
   return (
@@ -102,7 +120,6 @@ function LevelsHeader() {
       <GoalButton />
       <OverflowMenu
         items={[
-          { key: 'clear', label: 'Clear circuit', onSelect: handleClear, disabled: isRunning, tone: 'danger' },
           {
             key: 'versus',
             label: 'Versus mode (2 players)',
@@ -114,6 +131,7 @@ function LevelsHeader() {
             tone: 'accent',
           },
           ...fullscreenItem,
+          clearItem(handleClear, isRunning),
         ]}
       />
 
@@ -131,7 +149,7 @@ function LevelsHeader() {
             <button
               type="button"
               key={l.id}
-              onClick={() => changeLevel(l.id)}
+              onClick={() => pickLevel(l.id)}
               aria-current={l.id === currentLevelId ? 'true' : undefined}
               data-autofocus={l.id === currentLevelId ? '' : undefined}
               className={`flex min-h-12 w-full items-center gap-3 px-4 text-left text-base hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none ${
@@ -195,13 +213,7 @@ function VersusHeader() {
         </div>
         <div className="flex-1" />
         <GoalButton label="Table" />
-        <OverflowMenu
-          items={[
-            { key: 'clear', label: 'Clear circuit', onSelect: handleClear, tone: 'danger' },
-            backToLevels,
-            ...fullscreenItem,
-          ]}
-        />
+        <OverflowMenu items={[backToLevels, ...fullscreenItem, clearItem(handleClear, false)]} />
       </>
     );
   }
@@ -209,7 +221,7 @@ function VersusHeader() {
   if (versusPhase === 'guess') {
     return (
       <>
-        <span className="hidden text-sm font-bold text-blue-300 min-[380px]:inline">Guess</span>
+        <span className="text-sm font-bold text-blue-300">Guess</span>
         <Stopwatch />
         <div className="flex-1" />
         <GoalButton />
@@ -225,9 +237,9 @@ function VersusHeader() {
               disabled: isRunning,
               tone: 'accent',
             },
-            { key: 'clear', label: 'Clear circuit', onSelect: handleClear, disabled: isRunning, tone: 'danger' },
             backToLevels,
             ...fullscreenItem,
+            clearItem(handleClear, isRunning),
           ]}
         />
       </>
@@ -244,6 +256,32 @@ function VersusHeader() {
   );
 }
 
+/**
+ * "Done" on an incomplete versus circuit. Shown over the header (not over the
+ * board) so the circuit, the A/B/C nodes and the controls stay visible while
+ * the student fixes it.
+ */
+function VersusErrorToast() {
+  const { error, setError } = useVersusActions();
+  if (!error) return null;
+  return (
+    <div
+      role="alert"
+      className="absolute inset-x-0 top-0 z-50 flex min-h-full items-center gap-2 bg-red-700 py-0.5 pl-3 pr-1 text-sm font-medium text-white shadow-xl"
+    >
+      <p className="flex-1">{error}</p>
+      <button
+        type="button"
+        onClick={() => setError(null)}
+        aria-label="Dismiss message"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+      >
+        <CloseIcon />
+      </button>
+    </div>
+  );
+}
+
 /** Phone header: level navigation + goal + overflow menu (or versus status). */
 export default function CompactHeader() {
   const appMode = useStore((s) => s.appMode);
@@ -251,6 +289,7 @@ export default function CompactHeader() {
   return (
     <div className="relative z-30 flex h-12 items-center gap-1.5 border-b border-white/10 bg-surface px-2">
       {appMode === 'levels' ? <LevelsHeader /> : <VersusHeader />}
+      {appMode === 'versus' && <VersusErrorToast />}
     </div>
   );
 }
